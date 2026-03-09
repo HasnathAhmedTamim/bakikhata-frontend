@@ -123,7 +123,8 @@ export async function getLedger(customerId: number, limit = 50): Promise<LedgerI
   });
   const data = await parseJson(res);
   if (!res.ok) throw new Error(errMsg(data, "Failed to load ledger"));
-  return data as LedgerItem[];
+
+  return Array.isArray(data) ? (data as LedgerItem[]) : [];
 }
 
 export async function getBalance(customerId: number): Promise<number> {

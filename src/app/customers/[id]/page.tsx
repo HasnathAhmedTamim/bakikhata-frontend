@@ -36,7 +36,7 @@ export default function CustomerDetailsPage() {
     setErr(null);
     try {
       const data = await getLedger(customerId, 50);
-      setItems(data);
+      setItems(Array.isArray(data) ? data : []);
     } catch (e: unknown) {
       setErr(getErrorMessage(e, "Failed to load ledger"));
     }
@@ -50,29 +50,28 @@ export default function CustomerDetailsPage() {
   }, [ready, customerId]);
 
   async function submit(kind: "DUE" | "PAYMENT") {
-    const n = Number(amount);
-    if (!n || n <= 0) return;
+  const n = Number(amount);
+  if (!n || n <= 0) return;
 
-    setSaving(true);
-    setErr(null);
-    try {
-      if (kind === "DUE") {
-        await addDue(customerId, { amount: n, note: note.trim() || undefined });
-      } else {
-        await addPayment(customerId, {
-          amount: n,
-          note: note.trim() || undefined,
-        });
-      }
-      setAmount("");
-      setNote("");
-      await refresh();
-    } catch (e: unknown) {
-      setErr(getErrorMessage(e, "Failed to save"));
-    } finally {
-      setSaving(false);
-    }
+  const noteText = note.trim(); // ✅ capture latest note
+
+  setSaving(true);
+  setErr(null);
+  try {
+    const payload = { amount: n, note: noteText || undefined };
+
+    if (kind === "DUE") await addDue(customerId, payload);
+    else await addPayment(customerId, payload);
+
+    setAmount("");
+    setNote("");
+    await refresh();
+  } catch (e: unknown) {
+    setErr(getErrorMessage(e, "Failed to save"));
+  } finally {
+    setSaving(false);
   }
+}
 
   async function loadReminder() {
     setErr(null);
@@ -119,11 +118,12 @@ export default function CustomerDetailsPage() {
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
               />
-              <input
+              <textarea
                 className="w-full rounded-lg border px-3 py-2 text-sm"
                 placeholder="Note (optional)"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
+                rows={3}
               />
               <div className="flex gap-2">
                 <button
