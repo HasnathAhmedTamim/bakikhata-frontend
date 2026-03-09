@@ -9,8 +9,9 @@ import type {
 } from "@/types/baki";
 
 type ApiError = { error?: { message?: string } };
+type BalanceResponse = { balance?: unknown };
 
-async function parseJson(res: Response) {
+async function parseJson(res: Response): Promise<unknown> {
   const text = await res.text();
   try {
     return text ? JSON.parse(text) : {};
@@ -24,7 +25,7 @@ function errMsg(payload: unknown, fallback: string) {
   return p?.error?.message || fallback;
 }
 
-function authHeaders() {
+function authHeaders(): Record<string, string> {
   const t = getToken();
   return t ? { Authorization: `Bearer ${t}` } : {};
 }
@@ -64,7 +65,9 @@ export async function getSummary(): Promise<DashboardSummary> {
 
 // ---------- CUSTOMERS ----------
 export async function listCustomers(): Promise<Customer[]> {
-  const res = await fetch(`${API_BASE}/api/customers`, { headers: { ...authHeaders() } });
+  const res = await fetch(`${API_BASE}/api/customers`, {
+    headers: { ...authHeaders() },
+  });
   const data = await parseJson(res);
   if (!res.ok) throw new Error(errMsg(data, "Failed to load customers"));
   return data as Customer[];
@@ -78,7 +81,7 @@ export async function createCustomer(body: { name: string; phone?: string; addre
   });
   const data = await parseJson(res);
   if (!res.ok) throw new Error(errMsg(data, "Failed to create customer"));
-  return data;
+  return data; // unknown -> ok for success:OK message
 }
 
 export async function deleteCustomer(id: number) {
@@ -129,7 +132,10 @@ export async function getBalance(customerId: number): Promise<number> {
   });
   const data = await parseJson(res);
   if (!res.ok) throw new Error(errMsg(data, "Failed to load balance"));
-  return Number((data as any)?.balance ?? 0);
+
+  const obj = data as BalanceResponse;
+  const b = obj?.balance;
+  return typeof b === "number" ? b : Number(b ?? 0);
 }
 
 // ---------- REMINDER ----------

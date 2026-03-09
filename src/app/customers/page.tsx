@@ -31,16 +31,24 @@ export default function CustomersPage() {
   }
 
   useEffect(() => {
-    if (!ready) return;
+    // ✅ only load when auth is confirmed
+    if (ready !== true) return;
     refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
   async function add() {
     setSaving(true);
     setErr(null);
     try {
-      await createCustomer({ name: name.trim(), phone: phone.trim() || undefined, address: address.trim() || undefined });
-      setName(""); setPhone(""); setAddress("");
+      await createCustomer({
+        name: name.trim(),
+        phone: phone.trim() || undefined,
+        address: address.trim() || undefined,
+      });
+      setName("");
+      setPhone("");
+      setAddress("");
       await refresh();
     } catch (e: unknown) {
       setErr(getErrorMessage(e, "Failed to create customer"));
@@ -59,22 +67,56 @@ export default function CustomersPage() {
     }
   }
 
-  if (!ready) return null;
+  // ✅ render guard
+  if (ready !== true) {
+    return (
+      <main className="min-h-screen bg-gray-50 text-gray-900">
+        <div className="mx-auto max-w-3xl px-4 py-10">
+          <div className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">
+            Checking session...
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-gray-50 text-gray-900">
       <div className="mx-auto max-w-6xl px-4 py-10 space-y-6">
         <TopBar title="Customers" />
 
-        {err && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>}
+        {err && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {err}
+          </div>
+        )}
 
         <Card title="Add customer" subtitle="Create a customer in your due book">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <input className="rounded-lg border px-3 py-2 text-sm" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
-            <input className="rounded-lg border px-3 py-2 text-sm" placeholder="Phone (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <input className="rounded-lg border px-3 py-2 text-sm" placeholder="Address (optional)" value={address} onChange={(e) => setAddress(e.target.value)} />
+            <input
+              className="rounded-lg border px-3 py-2 text-sm"
+              placeholder="Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <input
+              className="rounded-lg border px-3 py-2 text-sm"
+              placeholder="Phone (optional)"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+            <input
+              className="rounded-lg border px-3 py-2 text-sm"
+              placeholder="Address (optional)"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
           </div>
-          <button disabled={saving || !name.trim()} onClick={add} className="mt-3 rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white hover:bg-gray-900 disabled:opacity-60">
+          <button
+            disabled={saving || !name.trim()}
+            onClick={add}
+            className="mt-3 rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white hover:bg-gray-900 disabled:opacity-60"
+          >
             {saving ? "Saving..." : "Add Customer"}
           </button>
         </Card>
@@ -94,7 +136,9 @@ export default function CustomersPage() {
                 {items.map((c) => (
                   <tr key={c.id} className="hover:bg-gray-50">
                     <td className="px-3 py-2 font-semibold">
-                      <Link className="hover:underline" href={`/customers/${c.id}`}>{c.name}</Link>
+                      <Link className="hover:underline" href={`/customers/${c.id}`}>
+                        {c.name}
+                      </Link>
                     </td>
                     <td className="px-3 py-2 text-gray-700">{c.phone || "—"}</td>
                     <td className="px-3 py-2">
@@ -103,14 +147,21 @@ export default function CustomersPage() {
                       </span>
                     </td>
                     <td className="px-3 py-2">
-                      <button onClick={() => remove(c.id)} className="rounded-lg bg-white px-3 py-1 text-xs font-semibold text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50">
+                      <button
+                        onClick={() => remove(c.id)}
+                        className="rounded-lg bg-white px-3 py-1 text-xs font-semibold text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50"
+                      >
                         Delete
                       </button>
                     </td>
                   </tr>
                 ))}
                 {items.length === 0 && (
-                  <tr><td colSpan={4} className="px-3 py-3 text-gray-500">No customers yet.</td></tr>
+                  <tr>
+                    <td colSpan={4} className="px-3 py-3 text-gray-500">
+                      No customers yet.
+                    </td>
+                  </tr>
                 )}
               </tbody>
             </table>
