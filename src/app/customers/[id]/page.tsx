@@ -1,25 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+
 import { downloadWithAuth } from "@/lib/download";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
-import {
-  addDue,
-  addPayment,
-  getLedger,
-  getWhatsAppReminder,
-  exportLedgerURL,
-} from "@/lib/api";
+import { addDue, addPayment, getLedger, getWhatsAppReminder, exportLedgerURL } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { TopBar } from "@/components/TopBar";
 import { Card } from "@/components/Card";
 import type { LedgerItem, ReminderResponse } from "@/types/baki";
 
 export default function CustomerDetailsPage() {
-  // ✅ call useParams first
   const params = useParams<{ id: string }>();
+  const search = useSearchParams();
+
   const customerId = Number(params?.id);
+  const customerName = search.get("name") || (Number.isFinite(customerId) ? `Customer #${customerId}` : "Customer");
 
   const { ready } = useRequireAuth();
 
@@ -31,6 +28,20 @@ export default function CustomerDetailsPage() {
   const [saving, setSaving] = useState(false);
 
   const [rem, setRem] = useState<ReminderResponse | null>(null);
+
+  const dtf = useMemo(
+    () =>
+      new Intl.DateTimeFormat("en-GB", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }),
+    [],
+  );
+
+  function fmt(ts: string) {
+    const d = new Date(ts);
+    return Number.isNaN(d.getTime()) ? ts : dtf.format(d);
+  }
 
   async function refresh() {
     setErr(null);
@@ -50,28 +61,28 @@ export default function CustomerDetailsPage() {
   }, [ready, customerId]);
 
   async function submit(kind: "DUE" | "PAYMENT") {
-  const n = Number(amount);
-  if (!n || n <= 0) return;
+    const n = Number(amount);
+    if (!n || n <= 0) return;
 
-  const noteText = note.trim(); // ✅ capture latest note
+    const noteText = note.trim();
 
-  setSaving(true);
-  setErr(null);
-  try {
-    const payload = { amount: n, note: noteText || undefined };
+    setSaving(true);
+    setErr(null);
+    try {
+      const payload = { amount: n, note: noteText || undefined };
 
-    if (kind === "DUE") await addDue(customerId, payload);
-    else await addPayment(customerId, payload);
+      if (kind === "DUE") await addDue(customerId, payload);
+      else await addPayment(customerId, payload);
 
-    setAmount("");
-    setNote("");
-    await refresh();
-  } catch (e: unknown) {
-    setErr(getErrorMessage(e, "Failed to save"));
-  } finally {
-    setSaving(false);
+      setAmount("");
+      setNote("");
+      await refresh();
+    } catch (e: unknown) {
+      setErr(getErrorMessage(e, "Failed to save"));
+    } finally {
+      setSaving(false);
+    }
   }
-}
 
   async function loadReminder() {
     setErr(null);
@@ -83,8 +94,17 @@ export default function CustomerDetailsPage() {
     }
   }
 
-  // ✅ return conditions AFTER hooks
-  if (ready !== true) return null;
+  if (ready !== true) {
+    return (
+      <main className="min-h-screen bg-gray-50 text-gray-900">
+        <div className="mx-auto max-w-3xl px-4 py-10">
+          <div className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">
+            Checking session...
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   if (!customerId || Number.isNaN(customerId)) {
     return (
@@ -101,7 +121,7 @@ export default function CustomerDetailsPage() {
   return (
     <main className="min-h-screen bg-gray-50 text-gray-900">
       <div className="mx-auto max-w-6xl px-4 py-10 space-y-6">
-        <TopBar title={`Customer #${customerId}`} />
+        <TopBar title={customerName} />
 
         {err && (
           <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -113,11 +133,15 @@ export default function CustomerDetailsPage() {
           <Card title="Add entry" subtitle="Add due or payment">
             <div className="space-y-3">
               <input
+                type="number"
+                min={1}
+                inputMode="numeric"
                 className="w-full rounded-lg border px-3 py-2 text-sm"
                 placeholder="Amount"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
               />
+
               <textarea
                 className="w-full rounded-lg border px-3 py-2 text-sm"
                 placeholder="Note (optional)"
@@ -125,6 +149,7 @@ export default function CustomerDetailsPage() {
                 onChange={(e) => setNote(e.target.value)}
                 rows={3}
               />
+
               <div className="flex gap-2">
                 <button
                   disabled={saving}
@@ -162,12 +187,7 @@ export default function CustomerDetailsPage() {
                 </button>
 
                 <button
-                  onClick={() =>
-                    downloadWithAuth(
-                      exportLedgerURL(customerId),
-                      `ledger-${customerId}.csv`,
-                    )
-                  }
+                  onClick={() => downloadWithAuth(exportLedgerURL(customerId), `ledger-${customerId}.csv`)}
                   className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50"
                 >
                   Download Ledger CSV
@@ -177,9 +197,7 @@ export default function CustomerDetailsPage() {
               {rem && (
                 <div className="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm">
                   <div className="font-semibold">Message</div>
-                  <p className="mt-1 text-gray-700 whitespace-pre-wrap">
-                    {rem.message}
-                  </p>
+                  <p className="mt-1 text-gray-700 whitespace-pre-wrap">{rem.message}</p>
                   <div className="mt-3 flex gap-2">
                     <button
                       onClick={() => navigator.clipboard.writeText(rem.message)}
@@ -205,34 +223,38 @@ export default function CustomerDetailsPage() {
                 <table className="min-w-full text-sm">
                   <thead className="bg-gray-50 text-gray-700">
                     <tr>
-                      <th className="px-3 py-2 text-left font-semibold">
-                        Type
-                      </th>
-                      <th className="px-3 py-2 text-left font-semibold">
-                        Amount
-                      </th>
-                      <th className="px-3 py-2 text-left font-semibold">
-                        Note
-                      </th>
-                      <th className="px-3 py-2 text-left font-semibold">
-                        Time
-                      </th>
+                      <th className="px-3 py-2 text-left font-semibold">Type</th>
+                      <th className="px-3 py-2 text-left font-semibold">Amount</th>
+                      <th className="px-3 py-2 text-left font-semibold">Note</th>
+                      <th className="px-3 py-2 text-left font-semibold">Time</th>
                     </tr>
                   </thead>
+
                   <tbody className="divide-y">
-                    {items.map((it) => (
-                      <tr key={it.id}>
-                        <td className="px-3 py-2 font-semibold">{it.type}</td>
-                        <td className="px-3 py-2">{it.amount} ৳</td>
-                        <td className="px-3 py-2">{it.note || "—"}</td>
-                        <td className="px-3 py-2 text-gray-600">
-                          {it.created_at.replace("T", " ").replace("Z", "")}
-                        </td>
-                      </tr>
-                    ))}
+                    {items.map((it) => {
+                      const rowCls = it.type === "DUE" ? "bg-red-50" : "bg-green-50";
+                      const badgeCls =
+                        it.type === "DUE"
+                          ? "bg-red-200 text-red-800"
+                          : "bg-green-200 text-green-800";
+
+                      return (
+                        <tr key={it.id} className={rowCls}>
+                          <td className="px-3 py-2">
+                            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${badgeCls}`}>
+                              {it.type}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 font-semibold">{it.amount} ৳</td>
+                          <td className="px-3 py-2">{it.note || "—"}</td>
+                          <td className="px-3 py-2 text-gray-600">{fmt(it.created_at)}</td>
+                        </tr>
+                      );
+                    })}
+
                     {items.length === 0 && (
                       <tr>
-                        <td colSpan={4} className="px-3 py-3 text-gray-500">
+                        <td colSpan={4} className="px-3 py-10 text-center text-gray-500">
                           No entries yet.
                         </td>
                       </tr>

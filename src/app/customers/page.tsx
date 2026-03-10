@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { createCustomer, deleteCustomer, listCustomers } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { TopBar } from "@/components/TopBar";
 import { Card } from "@/components/Card";
-import Link from "next/link";
-import type { Customer } from "@/types/baki";
 import { ReminderModal } from "@/components/ReminderModal";
+import type { Customer } from "@/types/baki";
+
 export default function CustomersPage() {
   const { ready } = useRequireAuth();
 
@@ -35,7 +37,6 @@ export default function CustomersPage() {
   }
 
   useEffect(() => {
-    // ✅ only load when auth is confirmed
     if (ready !== true) return;
     refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,7 +72,12 @@ export default function CustomersPage() {
     }
   }
 
-  // ✅ render guard
+  function openReminder(c: Customer) {
+    setRemCustomerId(c.id);
+    setRemCustomerName(c.name);
+    setRemOpen(true);
+  }
+
   if (ready !== true) {
     return (
       <main className="min-h-screen bg-gray-50 text-gray-900">
@@ -82,12 +88,6 @@ export default function CustomersPage() {
         </div>
       </main>
     );
-  }
-
-  function openReminder(c: Customer) {
-    setRemCustomerId(c.id);
-    setRemCustomerName(c.name);
-    setRemOpen(true);
   }
 
   return (
@@ -101,10 +101,7 @@ export default function CustomersPage() {
           </div>
         )}
 
-        <Card
-          title="Add customer"
-          subtitle="Create a customer in your due book"
-        >
+        <Card title="Add customer" subtitle="Create a customer in your due book">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <input
               className="rounded-lg border px-3 py-2 text-sm"
@@ -125,6 +122,7 @@ export default function CustomersPage() {
               onChange={(e) => setAddress(e.target.value)}
             />
           </div>
+
           <button
             disabled={saving || !name.trim()}
             onClick={add}
@@ -145,54 +143,66 @@ export default function CustomersPage() {
                   <th className="px-3 py-2 text-left font-semibold">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
-                {items.map((c) => (
-                  <tr key={c.id} className="hover:bg-gray-50">
-                    <td className="px-3 py-2 font-semibold">
-                      <Link
-                        className="hover:underline"
-                        href={`/customers/${c.id}`}
-                      >
-                        {c.name}
-                      </Link>
-                    </td>
-                    <td className="px-3 py-2 text-gray-700">
-                      {c.phone || "—"}
-                    </td>
-                    <td className="px-3 py-2">
-                      <span
-                        className={
-                          c.balance > 0
-                            ? "text-red-700 font-semibold"
-                            : "text-gray-700"
-                        }
-                      >
-                        {c.balance} ৳
-                      </span>
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          onClick={() => openReminder(c)}
-                          className="rounded-lg bg-green-600 px-3 py-1 text-xs font-semibold text-white hover:bg-green-700"
-                        >
-                          Reminder
-                        </button>
 
-                        <button
-                          onClick={() => remove(c.id)}
-                          className="rounded-lg bg-white px-3 py-1 text-xs font-semibold text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50"
+              <tbody className="divide-y">
+                {items.map((c) => {
+                  const bal = c.balance;
+                  const label = bal > 0 ? "Due" : bal < 0 ? "Advance" : "Clear";
+                  const amountAbs = Math.abs(bal);
+
+                  const cls =
+                    bal > 0
+                      ? "text-red-700 font-semibold"
+                      : "text-green-700 font-semibold";
+
+                  return (
+                    <tr key={c.id} className="hover:bg-gray-50">
+                      <td className="px-3 py-2 font-semibold">
+                        <Link
+                          className="hover:underline"
+                          href={`/customers/${c.id}?name=${encodeURIComponent(c.name)}`}
                         >
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {c.name}
+                        </Link>
+                      </td>
+
+                      <td className="px-3 py-2 text-gray-700">{c.phone || "—"}</td>
+
+                      <td className="px-3 py-2">
+                        <span className="mr-2 text-xs text-gray-500">{label}</span>
+                        <span className={cls}>
+                          {amountAbs} ৳
+                        </span>
+                      </td>
+
+                      <td className="px-3 py-2">
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            onClick={() => openReminder(c)}
+                            className="rounded-lg bg-green-600 px-3 py-1 text-xs font-semibold text-white hover:bg-green-700"
+                          >
+                            Reminder
+                          </button>
+
+                          <button
+                            onClick={() => remove(c.id)}
+                            className="rounded-lg bg-white px-3 py-1 text-xs font-semibold text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+
                 {items.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-3 py-3 text-gray-500">
-                      No customers yet.
+                    <td colSpan={4} className="px-3 py-10 text-center text-gray-600">
+                      <div className="font-semibold">No customers yet</div>
+                      <div className="mt-1 text-sm text-gray-500">
+                        Add your first customer above to start tracking dues and payments.
+                      </div>
                     </td>
                   </tr>
                 )}
@@ -200,6 +210,7 @@ export default function CustomersPage() {
             </table>
           </div>
         </Card>
+
         <ReminderModal
           open={remOpen}
           customerId={remCustomerId}
