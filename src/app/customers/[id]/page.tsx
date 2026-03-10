@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
+import Link from "next/link";
 
 import { downloadWithAuth } from "@/lib/download";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
@@ -9,6 +10,7 @@ import { addDue, addPayment, getLedger, getWhatsAppReminder, exportLedgerURL } f
 import { getErrorMessage } from "@/lib/errors";
 import { TopBar } from "@/components/TopBar";
 import { Card } from "@/components/Card";
+import { Toasts, useToasts } from "@/components/Toast";
 import type { LedgerItem, ReminderResponse } from "@/types/baki";
 
 export default function CustomerDetailsPage() {
@@ -19,6 +21,7 @@ export default function CustomerDetailsPage() {
   const customerName = search.get("name") || (Number.isFinite(customerId) ? `Customer #${customerId}` : "Customer");
 
   const { ready } = useRequireAuth();
+  const { toasts, push: pushToast, dismiss: dismissToast } = useToasts();
 
   const [items, setItems] = useState<LedgerItem[]>([]);
   const [err, setErr] = useState<string | null>(null);
@@ -77,6 +80,7 @@ export default function CustomerDetailsPage() {
       setAmount("");
       setNote("");
       await refresh();
+      pushToast(kind === "DUE" ? "Due added" : "Payment saved");
     } catch (e: unknown) {
       setErr(getErrorMessage(e, "Failed to save"));
     } finally {
@@ -186,6 +190,13 @@ export default function CustomerDetailsPage() {
                   WhatsApp Reminder
                 </button>
 
+                <Link
+                  href={`/customers/${customerId}/statement?name=${encodeURIComponent(customerName)}`}
+                  className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                >
+                  Statement
+                </Link>
+
                 <button
                   onClick={() => downloadWithAuth(exportLedgerURL(customerId), `ledger-${customerId}.csv`)}
                   className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50"
@@ -266,6 +277,7 @@ export default function CustomerDetailsPage() {
           </div>
         </div>
       </div>
+      <Toasts toasts={toasts} onDismiss={dismissToast} />
     </main>
   );
 }

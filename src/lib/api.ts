@@ -3,9 +3,13 @@ import { getToken } from "@/lib/auth";
 import type {
   AuthResponse,
   Customer,
+  ArchivedCustomer,
   LedgerItem,
   DashboardSummary,
   ReminderResponse,
+  StatementResponse,
+  ReminderLog,
+  CustomersPage,
 } from "@/types/baki";
 
 type ApiError = { error?: { message?: string } };
@@ -64,13 +68,32 @@ export async function getSummary(): Promise<DashboardSummary> {
 }
 
 // ---------- CUSTOMERS ----------
-export async function listCustomers(): Promise<Customer[]> {
-  const res = await fetch(`${API_BASE}/api/customers`, {
+export async function listCustomers(limit = 50, offset = 0): Promise<CustomersPage> {
+  const res = await fetch(`${API_BASE}/api/customers?limit=${limit}&offset=${offset}`, {
     headers: { ...authHeaders() },
   });
   const data = await parseJson(res);
   if (!res.ok) throw new Error(errMsg(data, "Failed to load customers"));
-  return data as Customer[];
+  return data as CustomersPage;
+}
+
+export async function listArchivedCustomers(): Promise<ArchivedCustomer[]> {
+  const res = await fetch(`${API_BASE}/api/customers/archived`, {
+    headers: { ...authHeaders() },
+  });
+  const data = await parseJson(res);
+  if (!res.ok) throw new Error(errMsg(data, "Failed to load archived customers"));
+  return data as ArchivedCustomer[];
+}
+
+export async function restoreCustomer(id: number) {
+  const res = await fetch(`${API_BASE}/api/customers/${id}/restore`, {
+    method: "PUT",
+    headers: { ...authHeaders() },
+  });
+  const data = await parseJson(res);
+  if (!res.ok) throw new Error(errMsg(data, "Failed to restore customer"));
+  return data;
 }
 
 export async function createCustomer(body: { name: string; phone?: string; address?: string }) {
@@ -147,6 +170,30 @@ export async function getWhatsAppReminder(customerId: number): Promise<ReminderR
   const data = await parseJson(res);
   if (!res.ok) throw new Error(errMsg(data, "Failed to generate reminder"));
   return data as ReminderResponse;
+}
+
+export async function getReminderHistory(customerId: number): Promise<ReminderLog[]> {
+  const res = await fetch(`${API_BASE}/api/customers/${customerId}/reminders/history`, {
+    headers: { ...authHeaders() },
+  });
+  const data = await parseJson(res);
+  if (!res.ok) throw new Error(errMsg(data, "Failed to load reminder history"));
+  return Array.isArray(data) ? (data as ReminderLog[]) : [];
+}
+
+// ---------- STATEMENT ----------
+export async function getStatement(
+  customerId: number,
+  from: string,
+  to: string,
+): Promise<StatementResponse> {
+  const res = await fetch(
+    `${API_BASE}/api/customers/${customerId}/statement?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    { headers: { ...authHeaders() } },
+  );
+  const data = await parseJson(res);
+  if (!res.ok) throw new Error(errMsg(data, "Failed to load statement"));
+  return data as StatementResponse;
 }
 
 // ---------- EXPORT ----------

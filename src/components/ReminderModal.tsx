@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { ReminderResponse } from "@/types/baki";
-import { getWhatsAppReminder } from "@/lib/api";
+import type { ReminderResponse, ReminderLog } from "@/types/baki";
+import { getWhatsAppReminder, getReminderHistory } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { Modal } from "@/components/Modal";
 
@@ -20,6 +20,7 @@ export function ReminderModal({
   const [data, setData] = useState<ReminderResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [history, setHistory] = useState<ReminderLog[]>([]);
 
   useEffect(() => {
     if (!open || !customerId) return;
@@ -27,6 +28,7 @@ export function ReminderModal({
     setLoading(true);
     setErr(null);
     setData(null);
+    setHistory([]);
 
     getWhatsAppReminder(customerId)
       .then(setData)
@@ -34,12 +36,21 @@ export function ReminderModal({
         setErr(getErrorMessage(e, "Failed to generate reminder")),
       )
       .finally(() => setLoading(false));
+
+    // Load history separately (non-fatal)
+    getReminderHistory(customerId)
+      .then(setHistory)
+      .catch(() => {
+        // silently fail
+      });
   }, [open, customerId]);
 
   async function copy() {
     if (!data?.message) return;
     await navigator.clipboard.writeText(data.message);
   }
+
+  const dtf = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
   return (
     <Modal
@@ -91,6 +102,31 @@ export function ReminderModal({
                 WhatsApp link unavailable (missing/invalid phone).
               </span>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Reminder history */}
+      {history.length > 0 && (
+        <div className="mt-4 border-t pt-4">
+          <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
+            Previous reminders
+          </div>
+          <div className="space-y-2">
+            {history.slice(0, 5).map((log) => (
+              <div
+                key={log.id}
+                className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 text-xs"
+              >
+                <div className="text-gray-500 mb-1">
+                  {dtf.format(new Date(log.created_at))}
+                </div>
+                <div className="text-gray-700">
+                  {log.message.slice(0, 100)}
+                  {log.message.length > 100 ? "…" : ""}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
